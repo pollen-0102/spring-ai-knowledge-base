@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.prompt.PromptMapper">
+
+    <resultMap id="PromptTemplateMap" type="com.pollen.rag.chat.PromptTemplate">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="code" javaType="string"/>
+            <arg column="kb_id" javaType="_long"/>
+            <arg column="name" javaType="string"/>
+            <arg column="system_prompt" javaType="string"/>
+            <arg column="user_prompt" javaType="string"/>
+            <arg column="version" javaType="_int"/>
+            <arg column="enabled" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <select id="get" resultMap="PromptTemplateMap">
+        SELECT * FROM prompt_template
+         WHERE code = #{code} AND enabled = TRUE AND (kb_id = #{kbId} OR kb_id = 0)
+         ORDER BY kb_id DESC, version DESC
+         LIMIT 1
+    </select>
+
+    <select id="findById" resultMap="PromptTemplateMap">
+        SELECT * FROM prompt_template WHERE id = #{id}
+    </select>
+
+    <select id="list" resultMap="PromptTemplateMap">
+        SELECT * FROM prompt_template
+         WHERE kb_id = #{kbId} OR kb_id = 0
+         ORDER BY code, kb_id DESC, version DESC
+    </select>
+
+    <update id="disable">
+        UPDATE prompt_template SET enabled = FALSE
+         WHERE code = #{code} AND kb_id = #{kbId} AND enabled = TRUE
+    </update>
+
+    <select id="insertTemplate" resultType="long">
+        INSERT INTO prompt_template (code, kb_id, name, system_prompt, user_prompt, version, enabled)
+        VALUES (#{code}, #{kbId}, #{name}, #{systemPrompt}, #{userPrompt}, #{version}, TRUE)
+        RETURNING id
+    </select>
+
+    <select id="nextVersion" resultType="int">
+        SELECT coalesce(max(version), 0) + 1 FROM prompt_template WHERE code = #{code} AND kb_id = #{kbId}
+    </select>
+
+</mapper>

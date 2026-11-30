@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.kb.KbMapper">
+
+    <resultMap id="KbMap" type="com.pollen.rag.kb.Kb">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="name" javaType="string"/>
+            <arg column="description" javaType="string"/>
+            <arg column="embedding_model" javaType="string"/>
+            <arg column="embedding_dim" javaType="_int"/>
+            <arg column="milvus_collection" javaType="string"/>
+            <arg column="chunk_size" javaType="_int"/>
+            <arg column="chunk_overlap" javaType="_int"/>
+            <arg column="top_k" javaType="_int"/>
+            <arg column="score_threshold" javaType="_double"/>
+            <arg column="deleted" javaType="_boolean"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="updated_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="KbViewMap" type="com.pollen.rag.kb.KbView">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="name" javaType="string"/>
+            <arg column="description" javaType="string"/>
+            <arg column="embedding_model" javaType="string"/>
+            <arg column="embedding_dim" javaType="_int"/>
+            <arg column="chunk_size" javaType="_int"/>
+            <arg column="chunk_overlap" javaType="_int"/>
+            <arg column="top_k" javaType="_int"/>
+            <arg column="score_threshold" javaType="_double"/>
+            <arg column="document_count" javaType="_long"/>
+            <arg column="chunk_count" javaType="_long"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="insert" resultType="long">
+        INSERT INTO kb (name, description, embedding_model, embedding_dim,
+                        chunk_size, chunk_overlap, top_k, score_threshold)
+        VALUES (#{name}, #{description}, #{embeddingModel}, #{embeddingDim},
+                #{chunkSize}, #{chunkOverlap}, #{topK}, #{scoreThreshold})
+        RETURNING id
+    </select>
+
+    <select id="findById" resultMap="KbMap">
+        SELECT * FROM kb WHERE id = #{id} AND deleted = FALSE
+    </select>
+
+    <select id="list" resultMap="KbViewMap">
+        SELECT k.id, k.name, k.description, k.embedding_model, k.embedding_dim,
+               k.chunk_size, k.chunk_overlap, k.top_k, k.score_threshold, k.created_at,
+               (SELECT count(*) FROM document d WHERE d.kb_id = k.id) AS document_count,
+               (SELECT count(*) FROM chunk c WHERE c.kb_id = k.id) AS chunk_count
+          FROM kb k
+         WHERE k.deleted = FALSE
+         ORDER BY k.id DESC
+    </select>
+
+    <update id="update">
+        UPDATE kb
+           SET name = #{name}, description = #{description},
+               chunk_size = #{chunkSize}, chunk_overlap = #{chunkOverlap},
+               top_k = #{topK}, score_threshold = #{scoreThreshold}, updated_at = now()
+         WHERE id = #{id} AND deleted = FALSE
+    </update>
+
+    <update id="softDelete">
+        UPDATE kb SET deleted = TRUE, updated_at = now() WHERE id = #{id}
+    </update>
+
+    <select id="count" resultType="long">
+        SELECT count(*) FROM kb WHERE deleted = FALSE
+    </select>
+
+</mapper>

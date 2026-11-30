@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.document.ChunkMapper">
+
+    <resultMap id="ChunkMap" type="com.pollen.rag.document.ChunkEntity">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="doc_id" javaType="_long"/>
+            <arg column="kb_id" javaType="_long"/>
+            <arg column="chunk_index" javaType="_int"/>
+            <arg column="content" javaType="string"/>
+            <arg column="content_hash" javaType="string"/>
+            <arg column="token_estimate" javaType="java.lang.Integer"/>
+            <arg column="page_no" javaType="java.lang.Integer"/>
+            <arg column="section" javaType="string"/>
+            <arg column="vector_id" javaType="string"/>
+            <arg column="vector_status" javaType="string"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="ChunkViewMap" type="com.pollen.rag.document.ChunkView">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="doc_id" javaType="_long"/>
+            <arg column="kb_id" javaType="_long"/>
+            <arg column="chunk_index" javaType="_int"/>
+            <arg column="content" javaType="string"/>
+            <arg column="page_no" javaType="java.lang.Integer"/>
+            <arg column="vector_id" javaType="string"/>
+            <arg column="doc_name" javaType="string"/>
+            <arg column="acl_scope" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <select id="insert" resultType="long">
+        INSERT INTO chunk (doc_id, kb_id, chunk_index, content, content_hash,
+                           token_estimate, page_no, vector_id, vector_status)
+        VALUES (#{docId}, #{kbId}, #{chunkIndex}, #{content}, #{contentHash},
+                #{tokenEstimate}, #{pageNo}, #{vectorId}, 'PENDING')
+        RETURNING id
+    </select>
+
+    <select id="pageByDoc" resultMap="ChunkMap">
+        SELECT * FROM chunk WHERE doc_id = #{docId}
+         ORDER BY chunk_index LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByDoc" resultType="long">
+        SELECT count(*) FROM chunk WHERE doc_id = #{docId}
+    </select>
+
+    <select id="findViewsByKb" resultMap="ChunkViewMap">
+        SELECT c.id, c.doc_id, c.kb_id, c.chunk_index, c.content, c.page_no, c.vector_id,
+               d.file_name AS doc_name, d.acl_scope
+          FROM chunk c
+          JOIN document d ON d.id = c.doc_id
+          JOIN kb k ON k.id = c.kb_id
+         WHERE c.kb_id = #{kbId} AND k.deleted = FALSE AND d.status &lt;&gt; 'FAILED'
+         ORDER BY c.doc_id, c.chunk_index
+    </select>
+
+    <select id="findAllViews" resultMap="ChunkViewMap">
+        SELECT c.id, c.doc_id, c.kb_id, c.chunk_index, c.content, c.page_no, c.vector_id,
+               d.file_name AS doc_name, d.acl_scope
+          FROM chunk c
+          JOIN document d ON d.id = c.doc_id
+          JOIN kb k ON k.id = c.kb_id
+         WHERE k.deleted = FALSE AND d.status &lt;&gt; 'FAILED'
+         ORDER BY c.doc_id, c.chunk_index
+    </select>
+
+    <select id="vectorIdsByDoc" resultType="string">
+        SELECT vector_id FROM chunk WHERE doc_id = #{docId}
+    </select>
+
+    <select id="vectorIdsByKb" resultType="string">
+        SELECT vector_id FROM chunk WHERE kb_id = #{kbId}
+    </select>
+
+    <update id="markIndexed">
+        UPDATE chunk SET vector_status = 'INDEXED' WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="markFailed">
+        UPDATE chunk SET vector_status = 'FAILED' WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <delete id="deleteByDoc">
+        DELETE FROM chunk WHERE doc_id = #{docId}
+    </delete>
+
+    <select id="countAll" resultType="long">
+        SELECT count(*) FROM chunk
+    </select>
+
+    <select id="countByKb" resultType="long">
+        SELECT count(*) FROM chunk WHERE kb_id = #{kbId}
+    </select>
+
+</mapper>

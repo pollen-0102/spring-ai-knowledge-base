@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.stats.StatsMapper">
+
+    <select id="overview" resultType="map">
+        SELECT count(*) AS calls,
+               coalesce(sum(total_tokens), 0) AS tokens,
+               coalesce(avg(latency_ms), 0) AS avg_latency,
+               coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms), 0) AS p95_latency,
+               coalesce(sum(CASE WHEN refused THEN 1 ELSE 0 END), 0) AS refused
+          FROM retrieval_log
+         WHERE 1 = 1
+        <if test="kbId != null">
+           AND kb_id = #{kbId}
+        </if>
+        <if test="from != null and from != ''">
+           AND created_at &gt;= CAST(#{from} AS TIMESTAMPTZ)
+        </if>
+        <if test="to != null and to != ''">
+           AND created_at &lt;= CAST(#{to} AS TIMESTAMPTZ)
+        </if>
+    </select>
+
+    <select id="topMissed" resultType="map">
+        SELECT question, count(*) AS cnt
+          FROM retrieval_log
+         WHERE fused_hits = 0 OR refused = TRUE
+        <if test="kbId != null">
+           AND kb_id = #{kbId}
+        </if>
+         GROUP BY question
+         ORDER BY cnt DESC
+         LIMIT 10
+    </select>
+
+</mapper>

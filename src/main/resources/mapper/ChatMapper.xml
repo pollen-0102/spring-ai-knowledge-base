@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.chat.ChatMapper">
+
+    <resultMap id="MessageViewMap" type="com.pollen.rag.chat.ChatDtos$MessageView">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="role" javaType="string"/>
+            <arg column="content" javaType="string"/>
+            <arg column="refused" javaType="_boolean"/>
+            <arg column="structured" javaType="string"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="SessionViewMap" type="com.pollen.rag.chat.ChatDtos$SessionView">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="kb_id" javaType="_long"/>
+            <arg column="user_id" javaType="string"/>
+            <arg column="title" javaType="string"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="createSession" resultType="long">
+        INSERT INTO chat_session (kb_id, user_id, title) VALUES (#{kbId}, #{userId}, #{title}) RETURNING id
+    </select>
+
+    <select id="findSession" resultMap="SessionViewMap">
+        SELECT * FROM chat_session WHERE id = #{id}
+    </select>
+
+    <select id="insertMessage" resultType="long">
+        INSERT INTO chat_message (session_id, role, content, structured, refused)
+        VALUES (#{sessionId}, #{role}, #{content}, CAST(#{structuredJson} AS JSONB), #{refused})
+        RETURNING id
+    </select>
+
+    <select id="recentMessages" resultMap="MessageViewMap">
+        SELECT * FROM (
+            SELECT * FROM chat_message WHERE session_id = #{sessionId} ORDER BY id DESC LIMIT #{limit}
+        ) recent ORDER BY id ASC
+    </select>
+
+    <select id="messages" resultMap="MessageViewMap">
+        SELECT * FROM chat_message WHERE session_id = #{sessionId} ORDER BY id ASC
+    </select>
+
+    <insert id="insertCitation">
+        INSERT INTO citation (message_id, doc_id, chunk_id, page_no, snippet, score)
+        VALUES (#{messageId}, #{citation.docId}, #{citation.chunkId}, #{citation.page},
+                #{citation.snippet}, #{citation.score})
+    </insert>
+
+    <insert id="insertLog">
+        INSERT INTO retrieval_log (
+            request_id, session_id, kb_id, question, rewritten_query,
+            dense_hits, sparse_hits, fused_hits, top_score, used_chunks,
+            prompt_tokens, completion_tokens, total_tokens, model,
+            retrieval_ms, llm_ms, latency_ms, refused)
+        VALUES (#{requestId}, #{sessionId}, #{kbId}, #{question}, #{rewrittenQuery},
+                #{denseHits}, #{sparseHits}, #{fusedHits}, #{topScore}, CAST(#{usedChunksJson} AS JSONB),
+                #{promptTokens}, #{completionTokens}, #{totalTokens}, #{model},
+                #{retrievalMs}, #{llmMs}, #{latencyMs}, #{refused})
+    </insert>
+
+</mapper>

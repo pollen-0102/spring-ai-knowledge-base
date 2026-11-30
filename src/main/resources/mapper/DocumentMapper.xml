@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pollen.rag.document.DocumentMapper">
+
+    <resultMap id="DocumentMap" type="com.pollen.rag.document.DocumentEntity">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="kb_id" javaType="_long"/>
+            <arg column="file_name" javaType="string"/>
+            <arg column="file_type" javaType="string"/>
+            <arg column="storage_path" javaType="string"/>
+            <arg column="file_size" javaType="_long"/>
+            <arg column="file_hash" javaType="string"/>
+            <arg column="status" javaType="string"/>
+            <arg column="chunk_count" javaType="_int"/>
+            <arg column="indexed_count" javaType="_int"/>
+            <arg column="char_count" javaType="_int"/>
+            <arg column="error_msg" javaType="string"/>
+            <arg column="retry_count" javaType="_int"/>
+            <arg column="acl_scope" javaType="string"/>
+            <arg column="created_at" javaType="java.time.OffsetDateTime"/>
+            <arg column="updated_at" javaType="java.time.OffsetDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <select id="insert" resultType="long">
+        INSERT INTO document (kb_id, file_name, file_type, storage_path, file_size, file_hash,
+                              status, acl_scope)
+        VALUES (#{kbId}, #{fileName}, #{fileType}, #{storagePath}, #{fileSize}, #{fileHash},
+                'PENDING', #{aclScope})
+        RETURNING id
+    </select>
+
+    <select id="findById" resultMap="DocumentMap">
+        SELECT * FROM document WHERE id = #{id}
+    </select>
+
+    <select id="findByHash" resultMap="DocumentMap">
+        SELECT * FROM document WHERE kb_id = #{kbId} AND file_hash = #{fileHash}
+    </select>
+
+    <select id="list" resultMap="DocumentMap">
+        SELECT * FROM document
+         WHERE kb_id = #{kbId}
+        <if test="status != null and status != ''">
+           AND status = #{status}
+        </if>
+         ORDER BY id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByKb" resultType="long">
+        SELECT count(*) FROM document WHERE kb_id = #{kbId}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE document SET status = #{status}, updated_at = now() WHERE id = #{id}
+    </update>
+
+    <update id="updateParsed">
+        UPDATE document SET status = #{status}, char_count = #{charCount}, updated_at = now() WHERE id = #{id}
+    </update>
+
+    <update id="updateChunks">
+        UPDATE document SET status = #{status}, chunk_count = #{chunkCount}, updated_at = now() WHERE id = #{id}
+    </update>
+
+    <update id="updateReady">
+        UPDATE document
+           SET status = 'READY', chunk_count = #{chunkCount}, indexed_count = #{indexedCount},
+               char_count = #{charCount}, error_msg = NULL, updated_at = now()
+         WHERE id = #{id}
+    </update>
+
+    <update id="updateFailed">
+        UPDATE document
+           SET status = 'FAILED', error_msg = #{errorMsg}, retry_count = #{retryCount}, updated_at = now()
+         WHERE id = #{id}
+    </update>
+
+    <update id="updateRetryCount">
+        UPDATE document SET retry_count = #{retryCount}, updated_at = now() WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM document WHERE id = #{id}
+    </delete>
+
+</mapper>
