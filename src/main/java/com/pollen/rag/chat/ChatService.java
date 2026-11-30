@@ -4,7 +4,7 @@ import com.pollen.rag.common.BizException;
 import com.pollen.rag.common.ErrorCode;
 import com.pollen.rag.config.RagProperties;
 import com.pollen.rag.kb.Kb;
-import com.pollen.rag.kb.KbRepository;
+import com.pollen.rag.kb.KbMapper;
 import com.pollen.rag.retrieval.ChineseTokenizer;
 import com.pollen.rag.retrieval.Hit;
 import com.pollen.rag.retrieval.RetrievalResult;
@@ -32,8 +32,8 @@ public class ChatService {
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
     private static final long SSE_TIMEOUT_MS = 180_000L;
 
-    private final KbRepository kbs;
-    private final ChatRepository chats;
+    private final KbMapper kbs;
+    private final ChatMapper chats;
     private final RetrievalService retrievalService;
     private final PromptService promptService;
     private final CitationBuilder citationBuilder;
@@ -43,7 +43,7 @@ public class ChatService {
     private final RagProperties props;
     private final String modelName;
 
-    public ChatService(KbRepository kbs, ChatRepository chats, RetrievalService retrievalService,
+    public ChatService(KbMapper kbs, ChatMapper chats, RetrievalService retrievalService,
                        PromptService promptService, CitationBuilder citationBuilder,
                        ConfidenceCalculator confidenceCalculator, ChatClient chatClient,
                        ObjectMapper objectMapper, RagProperties props,
@@ -259,7 +259,9 @@ public class ChatService {
             long messageId = chats.insertMessage(sessionId, "ASSISTANT", content,
                     objectMapper.writeValueAsString(structured), refused);
             if (!citations.isEmpty()) {
-                chats.insertCitations(messageId, citations);
+                for (Citation citation : citations) {
+                    chats.insertCitation(messageId, citation);
+                }
             }
             return messageId;
         } catch (Exception e) {
@@ -273,7 +275,7 @@ public class ChatService {
                            long llmMs, long latencyMs, boolean refused) {
         try {
             Double topScore = used.isEmpty() ? null : used.get(0).denseScore();
-            chats.insertLog(new ChatRepository.RetrievalLog(
+            chats.insertLog(new ChatMapper.RetrievalLog(
                     requestId, sessionId, kbId, question, question,
                     result.denseHits(), result.sparseHits(), result.fusedHits(), topScore,
                     usedChunksJson, promptTokens, completionTokens, promptTokens + completionTokens,

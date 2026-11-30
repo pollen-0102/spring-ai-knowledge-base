@@ -2,8 +2,7 @@ package com.pollen.rag.chat;
 
 import com.pollen.rag.common.BizException;
 import com.pollen.rag.common.ErrorCode;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.pollen.rag.prompt.PromptMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,17 +10,6 @@ import java.util.Map;
 
 @Service
 public class PromptService {
-
-    private static final RowMapper<PromptTemplate> MAPPER = (rs, rowNum) -> new PromptTemplate(
-            rs.getLong("id"),
-            rs.getString("code"),
-            rs.getLong("kb_id"),
-            rs.getString("name"),
-            rs.getString("system_prompt"),
-            rs.getString("user_prompt"),
-            rs.getInt("version"),
-            rs.getBoolean("enabled")
-    );
 
     private static final String DEFAULT_SYSTEM_PROMPT = """
             你是企业内部知识库助手。请严格基于【参考资料】回答问题。
@@ -41,51 +29,37 @@ public class PromptService {
             【历史对话】
             {{history}}""";
 
-    private final JdbcTemplate jdbc;
+    private final PromptMapper promptMapper;
 
-    public PromptService(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public PromptService(PromptMapper promptMapper) {
+        this.promptMapper = promptMapper;
     }
 
     public PromptTemplate get(String code, long kbId) {
-        List<PromptTemplate> rows = jdbc.query("""
-                SELECT * FROM prompt_template
-                 WHERE code = ? AND enabled = TRUE AND (kb_id = ? OR kb_id = 0)
-                 ORDER BY kb_id DESC, version DESC
-                 LIMIT 1
-                """, MAPPER, code, kbId);
+        List<PromptTemplate> rows = promptMapper.get(code, kbId);
         return rows.stream().findFirst().orElseGet(() -> defaultTemplate(code, kbId));
     }
 
     public PromptTemplate findById(long id) {
-        return jdbc.query("SELECT * FROM prompt_template WHERE id = ?", MAPPER, id)
-                .stream().findFirst()
-                .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "Prompt 模板不存在: " + id));
+        PromptTemplate tpl = promptMapper.findById(id);
+        if (tpl == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "Prompt 模板不存在: " + id);
+        }
+        return tpl;
     }
 
     public List<PromptTemplate> list(long kbId) {
-        return jdbc.query("""
-                SELECT * FROM prompt_template
-                 WHERE kb_id = ? OR kb_id = 0
-                 ORDER BY code, kb_id DESC, version DESC
-                """, MAPPER, kbId);
+        return promptMapper.list(kbId);
     }
 
     public PromptTemplate update(long id, String name, String systemPrompt, String userPrompt) {
         PromptTemplate current = findById(id);
-        int nextVersion = nextVersion(current.code(), current.kbId());
-        jdbc.update("""
-                UPDATE prompt_template SET enabled = FALSE
-                 WHERE code = ? AND kb_id = ? AND enabled = TRUE
-                """, current.code(), current.kbId());
-        Long newId = jdbc.queryForObject("""
-                INSERT INTO prompt_template (code, kb_id, name, system_prompt, user_prompt, version, enabled)
-                VALUES (?, ?, ?, ?, ?, ?, TRUE)
-                RETURNING id
-                """, Long.class, current.code(), current.kbId(),
+        int nextVersion = promptMapper.nextVersion(current.code(), current.kbId());
+        promptMapper.disable(current.code(), current.kbId());
+        long newId = promptMapper.insertTemplate(current.code(), current.kbId(),
                 name == null || name.isBlank() ? current.name() : name,
                 systemPrompt, userPrompt, nextVersion);
-        return findById(newId == null ? id : newId);
+        return findById(newId == 0 ? id : newId);
     }
 
     public Map<String, String> preview(long id, String context, String question, String history, String kbName) {
@@ -112,13 +86,6 @@ public class PromptService {
 
     public String renderUser(PromptTemplate template, String question) {
         return template.userPrompt().replace("{{question}}", question);
-    }
-
-    private int nextVersion(String code, long kbId) {
-        Integer version = jdbc.queryForObject("""
-                SELECT coalesce(max(version), 0) + 1 FROM prompt_template WHERE code = ? AND kb_id = ?
-                """, Integer.class, code, kbId);
-        return version == null ? 1 : version;
     }
 
     private PromptTemplate defaultTemplate(String code, long kbId) {

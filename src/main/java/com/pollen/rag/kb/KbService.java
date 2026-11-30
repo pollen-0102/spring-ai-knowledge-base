@@ -3,7 +3,7 @@ package com.pollen.rag.kb;
 import com.pollen.rag.common.BizException;
 import com.pollen.rag.common.ErrorCode;
 import com.pollen.rag.config.VectorStoreManager;
-import com.pollen.rag.document.ChunkRepository;
+import com.pollen.rag.document.ChunkMapper;
 import com.pollen.rag.retrieval.Bm25Searcher;
 import org.springframework.stereotype.Service;
 
@@ -15,12 +15,12 @@ public class KbService {
     private static final String DEFAULT_EMBEDDING_MODEL = "bge-small-zh-v1.5";
     private static final int DEFAULT_EMBEDDING_DIM = 512;
 
-    private final KbRepository kbs;
-    private final ChunkRepository chunks;
+    private final KbMapper kbs;
+    private final ChunkMapper chunks;
     private final VectorStoreManager vectors;
     private final Bm25Searcher bm25;
 
-    public KbService(KbRepository kbs, ChunkRepository chunks,
+    public KbService(KbMapper kbs, ChunkMapper chunks,
                      VectorStoreManager vectors, Bm25Searcher bm25) {
         this.kbs = kbs;
         this.chunks = chunks;

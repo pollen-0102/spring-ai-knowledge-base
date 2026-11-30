@@ -16,6 +16,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
+/**
+ * 问答与会话接口。
+ */
 @RestController
 @RequestMapping("/api/v1")
 public class ChatController {
@@ -26,6 +29,11 @@ public class ChatController {
         this.chatService = chatService;
     }
 
+    /**
+     * 流式问答（SSE）：检索 → 组装上下文 → 大模型流式生成 → 返回引用与置信度。
+     * 事件序列：meta → delta → citation → done。
+     * <p>POST /api/v1/kbs/{kbId}/chat（Accept: text/event-stream）</p>
+     */
     @PostMapping(value = "/kbs/{kbId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chat(@PathVariable long kbId,
                            @Valid @RequestBody ChatDtos.ChatRequest request,
@@ -33,6 +41,10 @@ public class ChatController {
         return chatService.chat(kbId, request, userId);
     }
 
+    /**
+     * 会话历史消息列表（按时间正序）。
+     * <p>GET /api/v1/sessions/{id}/messages</p>
+     */
     @GetMapping("/sessions/{id}/messages")
     public ApiResponse<List<ChatDtos.MessageView>> messages(@PathVariable long id) {
         return ApiResponse.ok(chatService.messages(id));

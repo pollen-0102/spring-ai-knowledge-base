@@ -1,6 +1,6 @@
 package com.pollen.rag.retrieval;
 
-import com.pollen.rag.document.ChunkRepository;
+import com.pollen.rag.document.ChunkMapper;
 import com.pollen.rag.document.ChunkView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +24,10 @@ public class Bm25Searcher {
     private static final double K1 = 1.2;
     private static final double B = 0.75;
 
-    private final ChunkRepository chunks;
+    private final ChunkMapper chunks;
     private final Map<Long, Index> cache = new ConcurrentHashMap<>();
 
-    public Bm25Searcher(ChunkRepository chunks) {
+    public Bm25Searcher(ChunkMapper chunks) {
         this.chunks = chunks;
     }
 

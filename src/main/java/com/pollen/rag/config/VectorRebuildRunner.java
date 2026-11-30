@@ -1,6 +1,6 @@
 package com.pollen.rag.config;
 
-import com.pollen.rag.document.ChunkRepository;
+import com.pollen.rag.document.ChunkMapper;
 import com.pollen.rag.document.ChunkView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,10 +27,10 @@ public class VectorRebuildRunner {
     private static final int BATCH = 32;
 
     private final VectorStoreManager vectors;
-    private final ChunkRepository chunks;
+    private final ChunkMapper chunks;
     private final ThreadPoolTaskExecutor executor;
 
-    public VectorRebuildRunner(VectorStoreManager vectors, ChunkRepository chunks,
+    public VectorRebuildRunner(VectorStoreManager vectors, ChunkMapper chunks,
                                @Qualifier("ingestExecutor") ThreadPoolTaskExecutor executor) {
         this.vectors = vectors;
         this.chunks = chunks;

@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Prompt 模板管理接口。
+ */
 @RestController
 @RequestMapping("/api/v1")
 public class PromptController {
@@ -27,11 +30,19 @@ public class PromptController {
         this.promptService = promptService;
     }
 
+    /**
+     * 知识库下的 Prompt 模板列表（含全局默认模板）。
+     * <p>GET /api/v1/kbs/{kbId}/prompts</p>
+     */
     @GetMapping("/kbs/{kbId}/prompts")
     public ApiResponse<List<PromptTemplate>> list(@PathVariable long kbId) {
         return ApiResponse.ok(promptService.list(kbId));
     }
 
+    /**
+     * 更新 Prompt 模板（版本 +1，旧版置为禁用，支持回滚）。
+     * <p>PUT /api/v1/prompts/{id}</p>
+     */
     @PutMapping("/prompts/{id}")
     public ApiResponse<PromptTemplate> update(@PathVariable long id,
                                               @Valid @RequestBody UpdatePromptRequest request) {
@@ -39,6 +50,10 @@ public class PromptController {
                 request.systemPrompt(), request.userPrompt()));
     }
 
+    /**
+     * 用样例上下文渲染预览 Prompt（不改库，只返回渲染后的 system/user 文本）。
+     * <p>POST /api/v1/prompts/{id}/preview</p>
+     */
     @PostMapping("/prompts/{id}/preview")
     public ApiResponse<Map<String, String>> preview(@PathVariable long id,
                                                     @RequestBody PreviewRequest request) {

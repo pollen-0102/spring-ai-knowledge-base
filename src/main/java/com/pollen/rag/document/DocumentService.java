@@ -20,14 +20,14 @@ import java.util.Optional;
 public class DocumentService {
 
     private final KbService kbService;
-    private final DocumentRepository documents;
-    private final ChunkRepository chunks;
+    private final DocumentMapper documents;
+    private final ChunkMapper chunks;
     private final FileStorage fileStorage;
     private final IngestPipeline ingestPipeline;
     private final VectorStoreManager vectors;
     private final Bm25Searcher bm25;
 
-    public DocumentService(KbService kbService, DocumentRepository documents, ChunkRepository chunks,
+    public DocumentService(KbService kbService, DocumentMapper documents, ChunkMapper chunks,
                            FileStorage fileStorage, IngestPipeline ingestPipeline,
                            VectorStoreManager vectors, Bm25Searcher bm25) {
         this.kbService = kbService;

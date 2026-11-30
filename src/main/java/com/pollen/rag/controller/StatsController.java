@@ -1,55 +1,40 @@
 package com.pollen.rag.controller;
 
 import com.pollen.rag.common.ApiResponse;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.pollen.rag.stats.StatsMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 统计接口（可观测性）：调用量、token、延迟、拒答率、零命中问题。
+ */
 @RestController
 @RequestMapping("/api/v1/stats")
 public class StatsController {
 
-    private final JdbcTemplate jdbc;
+    private final StatsMapper statsMapper;
 
-    public StatsController(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public StatsController(StatsMapper statsMapper) {
+        this.statsMapper = statsMapper;
     }
 
+    /**
+     * 调用统计概览：调用量、token、平均延迟、P95 延迟、拒答率。
+     * 可按 kbId、时间区间过滤。
+     * <p>GET /api/v1/stats/overview</p>
+     */
     @GetMapping("/overview")
     public ApiResponse<Map<String, Object>> overview(
             @RequestParam(required = false) Long kbId,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to) {
-        StringBuilder sql = new StringBuilder("""
-                SELECT count(*) AS calls,
-                       coalesce(sum(total_tokens), 0) AS tokens,
-                       coalesce(avg(latency_ms), 0) AS avg_latency,
-                       coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms), 0) AS p95_latency,
-                       coalesce(sum(CASE WHEN refused THEN 1 ELSE 0 END), 0) AS refused
-                  FROM retrieval_log
-                 WHERE 1 = 1
-                """);
-        List<Object> args = new ArrayList<>();
-        if (kbId != null) {
-            sql.append(" AND kb_id = ?");
-            args.add(kbId);
-        }
-        if (from != null && !from.isBlank()) {
-            sql.append(" AND created_at >= CAST(? AS TIMESTAMPTZ)");
-            args.add(from);
-        }
-        if (to != null && !to.isBlank()) {
-            sql.append(" AND created_at <= CAST(? AS TIMESTAMPTZ)");
-            args.add(to);
-        }
-        Map<String, Object> row = jdbc.queryForMap(sql.toString(), args.toArray());
+        Map<String, Object> row = statsMapper.overview(kbId, from, to);
         long calls = number(row.get("calls")).longValue();
         long tokens = number(row.get("tokens")).longValue();
         long refused = number(row.get("refused")).longValue();
@@ -66,20 +51,13 @@ public class StatsController {
         return ApiResponse.ok(result);
     }
 
+    /**
+     * 高频零命中 / 被拒答问题 Top10（用来补文档、优化检索）。
+     * <p>GET /api/v1/stats/top-missed</p>
+     */
     @GetMapping("/top-missed")
     public ApiResponse<List<Map<String, Object>>> topMissed(@RequestParam(required = false) Long kbId) {
-        StringBuilder sql = new StringBuilder("""
-                SELECT question, count(*) AS cnt
-                  FROM retrieval_log
-                 WHERE fused_hits = 0 OR refused = TRUE
-                """);
-        List<Object> args = new ArrayList<>();
-        if (kbId != null) {
-            sql.append(" AND kb_id = ?");
-            args.add(kbId);
-        }
-        sql.append(" GROUP BY question ORDER BY cnt DESC LIMIT 10");
-        return ApiResponse.ok(jdbc.queryForList(sql.toString(), args.toArray()));
+        return ApiResponse.ok(statsMapper.topMissed(kbId));
     }
 
     private Number number(Object value) {

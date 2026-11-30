@@ -5,16 +5,16 @@ import com.pollen.rag.common.ErrorCode;
 import com.pollen.rag.common.Hashes;
 import com.pollen.rag.config.RagProperties;
 import com.pollen.rag.config.VectorStoreManager;
-import com.pollen.rag.document.ChunkRepository;
+import com.pollen.rag.document.ChunkMapper;
 import com.pollen.rag.document.DocumentEntity;
-import com.pollen.rag.document.DocumentRepository;
+import com.pollen.rag.document.DocumentMapper;
 import com.pollen.rag.document.chunker.ChunkDraft;
 import com.pollen.rag.document.chunker.SentenceChunker;
 import com.pollen.rag.document.parser.DocumentParser;
 import com.pollen.rag.document.parser.ParsedDocument;
 import com.pollen.rag.document.storage.FileStorage;
 import com.pollen.rag.kb.Kb;
-import com.pollen.rag.kb.KbRepository;
+import com.pollen.rag.kb.KbMapper;
 import com.pollen.rag.retrieval.Bm25Searcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,9 +32,9 @@ public class IngestPipeline {
 
     private static final Logger log = LoggerFactory.getLogger(IngestPipeline.class);
 
-    private final DocumentRepository documents;
-    private final ChunkRepository chunks;
-    private final KbRepository kbs;
+    private final DocumentMapper documents;
+    private final ChunkMapper chunks;
+    private final KbMapper kbs;
     private final FileStorage storage;
     private final DocumentParser parser;
     private final SentenceChunker chunker;
@@ -42,7 +42,7 @@ public class IngestPipeline {
     private final Bm25Searcher bm25;
     private final RagProperties props;
 
-    public IngestPipeline(DocumentRepository documents, ChunkRepository chunks, KbRepository kbs,
+    public IngestPipeline(DocumentMapper documents, ChunkMapper chunks, KbMapper kbs,
                           FileStorage storage, DocumentParser parser, SentenceChunker chunker,
                           VectorStoreManager vectors, Bm25Searcher bm25, RagProperties props) {
         this.documents = documents;
